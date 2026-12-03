@@ -198,6 +198,24 @@ unbind_if_bound()
     log "unbound $device from $expected"
 }
 
+# brcmfmac loads its firmware asynchronously after "bind". The driver is only
+# ready once its net device exists. Unbinding it earlier (e.g. by the hibernate
+# hook right after suspend-then-hibernate wakes up for S4) corrupts kernel
+# memory (crash on 3 Dec 2026). Wait for it, at most 20 s.
+wifi_wait_ready()
+{
+    ww_i=0
+    while [ "$ww_i" -lt 40 ]; do
+        [ -L /sys/bus/pci/devices/0000:02:00.0/driver ] || return 0
+        for ww_n in /sys/bus/pci/devices/0000:02:00.0/net/*; do
+            [ -e "$ww_n" ] && { [ "$ww_i" -gt 0 ] && log "WLAN ready after $((ww_i * 500)) ms"; return 0; }
+        done
+        ww_i=$((ww_i + 1)); sleep 0.5
+    done
+    log "WLAN still has no net device after 20 s"
+    return 1
+}
+
 bind_if_marked()
 {
     device=$1
@@ -363,6 +381,7 @@ case ${1:-} in
         bind_if_marked 0000:7c:00.0 xhci_hcd || true
         sleep 1
         bind_if_marked 0000:02:00.0 brcmfmac || true
+        wifi_wait_ready || true
         udevadm settle --timeout=15 || log "udev settle timed out"
         if [ -r "$state/kbd-backlight" ] && [ -w /sys/class/leds/spi::kbd_backlight/brightness ]; then
             cat "$state/kbd-backlight" > /sys/class/leds/spi::kbd_backlight/brightness

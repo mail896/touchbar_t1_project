@@ -66,6 +66,12 @@ the next attempt it unbinds Wi-Fi for that sleep and binds it again with fresh
 firmware afterwards. A successful sleep clears the mark. Switch:
 `WIFI_FAIL_RESET=1`.
 
+brcmfmac loads its firmware asynchronously: `bind` returns after about 0.1 s,
+the net device appears about 0.5 s later. Both hooks wait for the net device
+before going on (at most 20 s). Otherwise suspend-then-hibernate could rebind
+the WLAN after the s2idle part and the hibernate hook could unbind it again
+before the driver was ready, which corrupted kernel memory (seen once).
+
 ## Thunderbolt controller power-off
 
 macOS powers both Alpine Ridge controllers off while nothing is attached on

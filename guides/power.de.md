@@ -69,6 +69,12 @@ Nacht. Der Hook merkt sich ein Scheitern an `0000:02:00.0` in
 diesen Schlaf vom Treiber, danach bindet er es mit frischer Firmware neu an.
 Ein gelungener Schlaf hebt die Marke auf. Schalter: `WIFI_FAIL_RESET=1`.
 
+brcmfmac lädt die Firmware asynchron: `bind` kehrt nach etwa 0,1 s zurück, das
+Netzgerät erscheint etwa 0,5 s später. Beide Hooks warten auf das Netzgerät,
+bevor sie weitermachen (höchstens 20 s). Sonst konnte suspend-then-hibernate das
+WLAN nach dem s2idle-Teil neu anbinden und der Hibernate-Hook es wieder lösen,
+bevor der Treiber fertig war. Das beschädigte einmal den Kernelspeicher.
+
 ## Thunderbolt-Controller abschalten
 
 macOS schaltet beide Alpine-Ridge-Controller stromlos, solange an ihrer Seite

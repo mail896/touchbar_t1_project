@@ -27,6 +27,24 @@ btmark=/run/macbook-hibernate-bt.unbound
 
 log() { logger -t "$tag" -- "$*"; }
 
+# brcmfmac loads its firmware asynchronously after "bind". The driver is only
+# ready once its net device exists. Unbinding it earlier (e.g. by the hibernate
+# hook right after suspend-then-hibernate wakes up for S4) corrupts kernel
+# memory (crash on 3 Dec 2026). Wait for it, at most 20 s.
+wifi_wait_ready()
+{
+    ww_i=0
+    while [ "$ww_i" -lt 40 ]; do
+        [ -L /sys/bus/pci/devices/0000:02:00.0/driver ] || return 0
+        for ww_n in /sys/bus/pci/devices/0000:02:00.0/net/*; do
+            [ -e "$ww_n" ] && { [ "$ww_i" -gt 0 ] && log "WLAN ready after $((ww_i * 500)) ms"; return 0; }
+        done
+        ww_i=$((ww_i + 1)); sleep 0.5
+    done
+    log "WLAN still has no net device after 20 s"
+    return 1
+}
+
 bt_reset_enabled() {
     value=1
     if [ -r /etc/macbook-s2idle-powersave.conf ]; then
@@ -75,6 +93,7 @@ t1_wake() {
 
 case "${1:-}" in
     pre)
+        wifi_wait_ready || true
         if [ -e "$drv/$wlan" ]; then
             if printf %s "$wlan" > "$drv/unbind"; then
                 : > "$mark"
@@ -108,6 +127,7 @@ case "${1:-}" in
             if [ ! -e "$drv/$wlan" ]; then
                 if printf %s "$wlan" > "$drv/bind"; then
                     log "WLAN bound again after $action"
+                    wifi_wait_ready || true
                 else
                     log "WLAN could not be bound after $action"
                 fi
