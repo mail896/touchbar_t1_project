@@ -360,6 +360,21 @@ Den Dienst abschalten mit
 Hinweis: Der KDE-Regler kann einen anderen Wert zeigen als die echte
 Helligkeit, weil weder die Touch Bar noch dieser Dienst über KDE gehen.
 
+## Tastaturlicht beim Start
+
+`systemd-backlight` speichert das Tastaturlicht beim Herunterfahren und stellt
+es beim Start wieder her. Gespeichert ist meist 0: Das Licht geht mit dem
+eingebauten Bildschirm aus, und der ist beim Herunterfahren mit zugeklapptem
+Deckel am externen Monitor oder nach dem Abmelden schon aus. Dieser Drop-in
+behält den gespeicherten Wert, stellt aber nie „aus“ wieder her; aus 0 werden
+50 %:
+
+```bash
+sudo install -D -m 0644 systemd/kbd-backlight-not-off.conf \
+  '/etc/systemd/system/systemd-backlight@leds:spi::kbd_backlight.service.d/50-not-off.conf'
+sudo systemctl daemon-reload
+```
+
 ## Schlafverbrauch auf Akku messen
 
 `tools/battery-logger.py` liest `BAT0` alle 2 s und erkennt jede Schlafphase

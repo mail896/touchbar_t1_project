@@ -344,6 +344,20 @@ Disable the service with `systemctl --user disable --now als-brightness.service`
 Note: KDE's slider may show a different value than the real brightness, since
 neither the Touch Bar nor this service go through KDE.
 
+## Keyboard backlight at boot
+
+`systemd-backlight` saves the keyboard backlight at shutdown and restores it at
+boot. The saved value is usually 0: the backlight goes off together with the
+internal panel, and the panel is already off when shutting down with the lid
+closed at an external monitor, or after logging out. This drop-in keeps the
+saved level but never restores "off"; 0 becomes 50 %:
+
+```bash
+sudo install -D -m 0644 systemd/kbd-backlight-not-off.conf \
+  '/etc/systemd/system/systemd-backlight@leds:spi::kbd_backlight.service.d/50-not-off.conf'
+sudo systemctl daemon-reload
+```
+
 ## Measuring sleep power on battery
 
 `tools/battery-logger.py` samples `BAT0` every 2 s and detects each sleep
